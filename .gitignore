@@ -25,3 +25,6 @@ go.work.sum
 !.env.example
 .go/
 .go-cache/
+.go-cache/
+.go/
+memory.md
