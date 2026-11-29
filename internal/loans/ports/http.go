@@ -55,6 +55,7 @@ func (h HttpServer) SubmitLoan(w http.ResponseWriter, r *http.Request) {
 		LoanAmountIDR: req.AmountIdr,
 		TermMonths:    req.TermMonths,
 		LoanType:      domainType,
+		ActorRole:     claims.Role,
 	}
 	cmd.OfficerUUID = claims.AccountUUID
 
@@ -161,24 +162,12 @@ func (h HttpServer) GetLoanByUuid(w http.ResponseWriter, r *http.Request, uuid o
 	}
 
 	view, err := h.app.Queries.GetLoanByID.Handle(r.Context(), query.GetLoan{
-		LoanUUID: uuid.String(),
+		LoanUUID:  uuid.String(),
+		ActorUUID: claims.AccountUUID,
+		ActorRole: claims.Role,
 	})
-
 	if err != nil {
 		httperr.RespondWithSlugError(err, w, r)
-		return
-	}
-
-	switch claims.Role {
-	case string(account.RoleCreditAnalyst), string(account.RoleSupervisor):
-		// may view any loan
-	case string(account.RoleOfficer):
-		if view.OfficerUUID != claims.AccountUUID {
-			httperr.NotFound("loan-not-found", nil, w, r)
-			return
-		}
-	default:
-		httperr.NotFound("loan-not-found", nil, w, r)
 		return
 	}
 
@@ -210,8 +199,10 @@ func (h HttpServer) ReassignLoan(w http.ResponseWriter, r *http.Request, loanUUI
 	}
 
 	if err := h.app.Commands.ReassignLoan.Handle(r.Context(), command.ReassignLoan{
-		LoanUUID:       loanUUID.String(),
-		ReassignToUUID: req.AssignedToUuid.String(),
+		LoanUUID:         loanUUID.String(),
+		ReassignToUUID:   req.AssignedToUuid.String(),
+		ReassignedByUUID: claims.AccountUUID,
+		ActorRole:        claims.Role,
 	}); err != nil {
 		httperr.RespondWithSlugError(err, w, r)
 		return
@@ -233,7 +224,7 @@ func (h HttpServer) ApproveLoan(w http.ResponseWriter, r *http.Request, loanUUID
 	}
 
 	if err := h.app.Commands.ApproveLoan.Handle(r.Context(), command.ApproveLoan{
-		LoanUUID: loanUUID.String(), ApproverUUID: claims.AccountUUID,
+		LoanUUID: loanUUID.String(), ApproverUUID: claims.AccountUUID, ActorRole: claims.Role,
 	}); err != nil {
 		httperr.RespondWithSlugError(err, w, r)
 		return
@@ -261,7 +252,7 @@ func (h HttpServer) RejectLoan(w http.ResponseWriter, r *http.Request, loanUUID 
 	}
 
 	if err := h.app.Commands.RejectLoan.Handle(r.Context(), command.RejectLoan{
-		LoanUUID: loanUUID.String(), AnalystUUID: claims.AccountUUID, Reason: req.Reason,
+		LoanUUID: loanUUID.String(), AnalystUUID: claims.AccountUUID, Reason: req.Reason, ActorRole: claims.Role,
 	}); err != nil {
 		httperr.RespondWithSlugError(err, w, r)
 		return

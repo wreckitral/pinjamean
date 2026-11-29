@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"github.com/wreckitral/pinjamean/internal/common/audit"
 	"github.com/wreckitral/pinjamean/internal/common/auth"
 	"github.com/wreckitral/pinjamean/internal/loans/adapters"
 	"github.com/wreckitral/pinjamean/internal/loans/app"
@@ -26,15 +27,16 @@ var testSecret = []byte("super-secret-key-for-test-32bytes!")
 var discardLogger = slog.New(slog.DiscardHandler)
 
 func setupTestServer(repo loan.Repository) http.Handler {
+	recorder := audit.NewMemoryRecorder()
 	application := app.Application{
 		Commands: app.Commands{
-			SubmitLoan:   command.NewSubmitLoanHandler(repo, discardLogger),
-			ReassignLoan: command.NewReassignLoanHandler(repo, discardLogger),
-			ApproveLoan:  command.NewApproveLoanHandler(repo, discardLogger),
-			RejectLoan:   command.NewRejectLoanHandler(repo, discardLogger),
+			SubmitLoan:   command.NewSubmitLoanHandler(repo, recorder, discardLogger),
+			ReassignLoan: command.NewReassignLoanHandler(repo, recorder, discardLogger),
+			ApproveLoan:  command.NewApproveLoanHandler(repo, recorder, discardLogger),
+			RejectLoan:   command.NewRejectLoanHandler(repo, recorder, discardLogger),
 		},
 		Queries: app.Queries{
-			GetLoanByID:     query.NewGetLoanByIDHandler(repo, discardLogger),
+			GetLoanByID:     query.NewGetLoanByIDHandler(repo, recorder, discardLogger),
 			GetPendingLoans: query.NewGetPendingLoansHandler(repo, discardLogger),
 			GetMyLoans:      query.NewGetMyLoansHandler(repo, discardLogger),
 		},

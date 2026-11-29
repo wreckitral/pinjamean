@@ -7,10 +7,15 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"github.com/wreckitral/pinjamean/internal/common/audit"
 	"github.com/wreckitral/pinjamean/internal/loans/domain/loan"
 )
 
 var discardLogger = slog.New(slog.DiscardHandler)
+
+func newRecorder() *audit.MemoryRecorder {
+	return audit.NewMemoryRecorder()
+}
 
 func seedPendingLoan(t *testing.T, repo loan.Repository) *loan.Loan {
 	t.Helper()

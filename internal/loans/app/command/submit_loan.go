@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/wreckitral/pinjamean/internal/common/audit"
 	"github.com/wreckitral/pinjamean/internal/common/decorator"
 	"github.com/wreckitral/pinjamean/internal/loans/domain/loan"
 )
@@ -16,21 +17,26 @@ type SubmitLoan struct {
 	LoanAmountIDR int64
 	TermMonths    int
 	LoanType      loan.LoanType
+	ActorRole     string
 }
 
 type submitLoanHandler struct {
-	repo loan.Repository
+	repo     loan.Repository
+	recorder audit.AuditRecorder
 }
 
 type SubmitLoanHandler decorator.CommandHandler[SubmitLoan]
 
-func NewSubmitLoanHandler(repo loan.Repository, logger *slog.Logger) SubmitLoanHandler {
+func NewSubmitLoanHandler(repo loan.Repository, recorder audit.AuditRecorder, logger *slog.Logger) SubmitLoanHandler {
 	if repo == nil {
 		panic("nil repo")
 	}
+	if recorder == nil {
+		panic("nil recorder")
+	}
 
 	return decorator.ApplyCommandDecorators[SubmitLoan](
-		submitLoanHandler{repo: repo},
+		submitLoanHandler{repo: repo, recorder: recorder},
 		logger,
 	)
 }
@@ -45,5 +51,12 @@ func (h submitLoanHandler) Handle(ctx context.Context, cmd SubmitLoan) (err erro
 		return err
 	}
 
-	return nil
+	return h.recorder.Record(ctx, audit.Event{
+		ActorAccountUUID: cmd.OfficerUUID,
+		ActorRole:        cmd.ActorRole,
+		Action:           "submit",
+		EntityType:       "loan",
+		EntityUUID:       cmd.LoanUUID,
+		Outcome:          audit.OutcomeSuccess,
+	})
 }
