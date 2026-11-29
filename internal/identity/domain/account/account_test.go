@@ -10,35 +10,35 @@ func TestNewAccount(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
-		name string
-		uuid string
-		email string
+		name         string
+		uuid         string
+		email        string
 		passwordHash string
-		role Role
-		wantErr bool
+		role         Role
+		wantErr      bool
 	}{
 		{
-			name: "missing email",
-			uuid: "acc-1",
-			email: "",
+			name:         "missing email",
+			uuid:         "acc-1",
+			email:        "",
 			passwordHash: "password",
-			role: RoleOfficer,
-			wantErr: true,
+			role:         RoleOfficer,
+			wantErr:      true,
 		},
 		{
-			name: "missing password",
-			uuid: "acc-1",
-			email: "udin@gmail.com",
+			name:         "missing password",
+			uuid:         "acc-1",
+			email:        "udin@gmail.com",
 			passwordHash: "",
-			role: RoleOfficer,
-			wantErr: true,
+			role:         RoleOfficer,
+			wantErr:      true,
 		},
 		{
-			name: "happy case",
-			uuid: "acc-1",
-			email: "udin@gmail.com",
+			name:         "happy case",
+			uuid:         "acc-1",
+			email:        "udin@gmail.com",
 			passwordHash: "password123",
-			role: RoleOfficer,
+			role:         RoleOfficer,
 		},
 	}
 

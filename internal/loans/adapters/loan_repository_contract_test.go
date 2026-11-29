@@ -119,6 +119,148 @@ func testLoanRepositoryContract(t *testing.T, repo loan.Repository) {
 		require.ErrorIs(t, err, loan.ErrLoanNotFound)
 		require.Nil(t, got)
 	})
+
+	t.Run("GetPendingLoansPaginationAndOrder", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := context.Background()
+		now := time.Now().Truncate(time.Microsecond)
+
+		// Create 3 pending loans with ascending timestamps
+		for i := 0; i < 3; i++ {
+			loanUUID := uuid.NewString()
+			l, err := loan.UnmarshalLoanFromDatabase(
+				loanUUID,
+				uuid.NewString(),
+				uuid.NewString(),
+				uuid.NewString(),
+				"",
+				int64(10_000_000*(i+1)),
+				12,
+				loan.TypeKTA,
+				18.0,
+				loan.LoanStatusPending,
+				"",
+				now.Add(time.Duration(i)*time.Minute),
+				now.Add(time.Duration(i)*time.Minute),
+			)
+			require.NoError(t, err)
+			require.NoError(t, repo.SaveLoan(ctx, l))
+		}
+
+		page1, total, err := repo.GetPendingLoans(ctx, 2, 0)
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, total, int64(3))
+		require.NotEmpty(t, page1)
+		require.LessOrEqual(t, len(page1), 2)
+
+		for _, item := range page1 {
+			require.Equal(t, loan.LoanStatusPending, item.Status())
+		}
+
+		// Ensure sorted by CreatedAt ASC
+		if len(page1) == 2 {
+			require.True(t, page1[0].CreatedAt().Before(page1[1].CreatedAt()) || page1[0].CreatedAt().Equal(page1[1].CreatedAt()))
+		}
+	})
+
+	t.Run("GetLoansByOfficerFilteringAndOrder", func(t *testing.T) {
+		t.Parallel()
+
+		ctx := context.Background()
+		officerUUID := uuid.NewString()
+		now := time.Now().Truncate(time.Microsecond)
+
+		// Create 1 pending loan
+		pendingLoan, err := loan.UnmarshalLoanFromDatabase(
+			uuid.NewString(),
+			uuid.NewString(),
+			officerUUID,
+			officerUUID,
+			"",
+			50_000_000,
+			12,
+			loan.TypeKKB,
+			6.5,
+			loan.LoanStatusPending,
+			"",
+			now.Add(1*time.Minute),
+			now.Add(1*time.Minute),
+		)
+		require.NoError(t, err)
+		require.NoError(t, repo.SaveLoan(ctx, pendingLoan))
+
+		// Create 1 approved loan
+		approvedLoan, err := loan.UnmarshalLoanFromDatabase(
+			uuid.NewString(),
+			uuid.NewString(),
+			officerUUID,
+			officerUUID,
+			uuid.NewString(),
+			60_000_000,
+			24,
+			loan.TypeKPR,
+			8.5,
+			loan.LoanStatusApproved,
+			"",
+			now.Add(2*time.Minute),
+			now.Add(2*time.Minute),
+		)
+		require.NoError(t, err)
+		require.NoError(t, repo.SaveLoan(ctx, approvedLoan))
+
+		// Create 1 rejected loan
+		rejectedLoan, err := loan.UnmarshalLoanFromDatabase(
+			uuid.NewString(),
+			uuid.NewString(),
+			officerUUID,
+			officerUUID,
+			uuid.NewString(),
+			70_000_000,
+			36,
+			loan.TypeKTA,
+			18.0,
+			loan.LoanStatusRejected,
+			"insufficient score",
+			now.Add(3*time.Minute),
+			now.Add(3*time.Minute),
+		)
+		require.NoError(t, err)
+		require.NoError(t, repo.SaveLoan(ctx, rejectedLoan))
+
+		// Query all for this officer
+		allLoans, total, err := repo.GetLoansByOfficer(ctx, officerUUID, nil, 10, 0)
+		require.NoError(t, err)
+		require.Equal(t, int64(3), total)
+		require.Len(t, allLoans, 3)
+		// LIFO: newest first
+		require.Equal(t, rejectedLoan.UUID(), allLoans[0].UUID())
+		require.Equal(t, approvedLoan.UUID(), allLoans[1].UUID())
+		require.Equal(t, pendingLoan.UUID(), allLoans[2].UUID())
+
+		// Query pending only
+		pendingStatus := loan.LoanStatusPending
+		pendingList, totalPending, err := repo.GetLoansByOfficer(ctx, officerUUID, &pendingStatus, 10, 0)
+		require.NoError(t, err)
+		require.Equal(t, int64(1), totalPending)
+		require.Len(t, pendingList, 1)
+		require.Equal(t, pendingLoan.UUID(), pendingList[0].UUID())
+
+		// Query approved only
+		approvedStatus := loan.LoanStatusApproved
+		approvedList, totalApproved, err := repo.GetLoansByOfficer(ctx, officerUUID, &approvedStatus, 10, 0)
+		require.NoError(t, err)
+		require.Equal(t, int64(1), totalApproved)
+		require.Len(t, approvedList, 1)
+		require.Equal(t, approvedLoan.UUID(), approvedList[0].UUID())
+
+		// Query with pagination limit = 1
+		pagedList, totalPaged, err := repo.GetLoansByOfficer(ctx, officerUUID, nil, 1, 0)
+		require.NoError(t, err)
+		require.Equal(t, int64(3), totalPaged)
+		require.Len(t, pagedList, 1)
+		require.Equal(t, rejectedLoan.UUID(), pagedList[0].UUID())
+	})
 }
 
 func TestMemoryLoanRepository(t *testing.T) {

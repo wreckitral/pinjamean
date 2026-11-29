@@ -22,9 +22,9 @@ func TestRejectLoan_RejectsPendingLoan(t *testing.T) {
 	analyst := uuid.NewString()
 
 	require.NoError(t, h.Handle(ctx, command.RejectLoan{
-		LoanUUID: l.UUID(),
+		LoanUUID:    l.UUID(),
 		AnalystUUID: analyst,
-		Reason: "insufficient income",
+		Reason:      "insufficient income",
 	}))
 
 	got, err := repo.GetLoanByID(ctx, l.UUID())
@@ -47,9 +47,9 @@ func TestRejectLoan_AlreadyDecidedLeavesLoanUnchanged(t *testing.T) {
 	require.NoError(t, approve.Handle(ctx, command.ApproveLoan{LoanUUID: l.UUID(), ApproverUUID: firstAnalyst}))
 
 	err := reject.Handle(ctx, command.RejectLoan{
-		LoanUUID:     l.UUID(),
+		LoanUUID:    l.UUID(),
 		AnalystUUID: uuid.NewString(),
-		Reason:       "changed my mind",
+		Reason:      "changed my mind",
 	})
 	require.ErrorIs(t, err, loan.ErrLoanStatusNotPending)
 
@@ -59,7 +59,6 @@ func TestRejectLoan_AlreadyDecidedLeavesLoanUnchanged(t *testing.T) {
 	require.Equal(t, firstAnalyst, got.AnalystUUID())
 	require.Empty(t, got.RejectionReason())
 }
-
 
 func TestRejectLoan_MissingReasonLeavesLoanPending(t *testing.T) {
 	t.Parallel()
@@ -71,9 +70,9 @@ func TestRejectLoan_MissingReasonLeavesLoanPending(t *testing.T) {
 	l := seedPendingLoan(t, repo)
 
 	err := h.Handle(ctx, command.RejectLoan{
-		LoanUUID:     l.UUID(),
+		LoanUUID:    l.UUID(),
 		AnalystUUID: uuid.NewString(),
-		Reason:       "",
+		Reason:      "",
 	})
 	require.ErrorIs(t, err, loan.ErrMissingRejectionReason)
 
@@ -88,9 +87,9 @@ func TestRejectLoan_UnknownLoan(t *testing.T) {
 	h := command.NewRejectLoanHandler(adapters.NewMemoryLoanRepository(), discardLogger)
 
 	err := h.Handle(context.Background(), command.RejectLoan{
-		LoanUUID:     uuid.NewString(),
+		LoanUUID:    uuid.NewString(),
 		AnalystUUID: uuid.NewString(),
-		Reason:       "whatever",
+		Reason:      "whatever",
 	})
 	require.Error(t, err)
 }

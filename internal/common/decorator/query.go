@@ -10,7 +10,7 @@ func ApplyQueryDecorators[H any, R any](
 	logger *slog.Logger,
 ) QueryHandler[H, R] {
 	return queryLoggingDecorator[H, R]{
-		base: handler,
+		base:   handler,
 		logger: logger,
 	}
 }

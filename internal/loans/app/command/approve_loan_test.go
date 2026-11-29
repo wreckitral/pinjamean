@@ -11,7 +11,6 @@ import (
 	"github.com/wreckitral/pinjamean/internal/loans/domain/loan"
 )
 
-
 func TestApproveLoan_ApprovePendingLoan(t *testing.T) {
 	t.Parallel()
 
@@ -33,7 +32,6 @@ func TestApproveLoan_ApprovePendingLoan(t *testing.T) {
 	require.Equal(t, loan.LoanStatusApproved, got.Status())
 	require.Equal(t, approver, got.AnalystUUID())
 }
-
 
 func TestApproveLoan_AlreadyDecidedLeavesLoanUnchanged(t *testing.T) {
 	t.Parallel()

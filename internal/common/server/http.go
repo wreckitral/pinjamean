@@ -1,7 +1,6 @@
 package server
 
 import (
-	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -25,28 +24,27 @@ func RunHTTPServerOnAddr(addr string, createHandler func(router chi.Router) http
 	rootRouter := chi.NewRouter()
 	rootRouter.Mount("/api", createHandler(apiRouter))
 
-	slog.Info("Starting HTTP server")
+	logger := logs.New()
+	logger.Info().Str("addr", addr).Msg("Starting HTTP server")
 
 	server := &http.Server{
-		Addr: addr,
-		Handler: rootRouter,
+		Addr:              addr,
+		Handler:           rootRouter,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
 	if err := server.ListenAndServe(); err != nil {
-		slog.Error("Unable to start HTTP server", "error", err)
+		logger.Error().Err(err).Msg("Unable to start HTTP server")
 		panic(err)
 	}
 }
 
 func setMiddlewares(router *chi.Mux) {
 	router.Use(middleware.RequestID)
-	router.Use(logs.NewStructuredLogger(slog.Default()))
+	router.Use(logs.NewZerologMiddleware(logs.New()))
 	router.Use(middleware.Recoverer)
 
 	addCorsMiddleware(router)
-
-	router.Use(middleware.Recoverer)
 
 	router.Use(
 		middleware.SetHeader("X-Content-Type-Options", "nosniff"),

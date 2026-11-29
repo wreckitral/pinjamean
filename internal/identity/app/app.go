@@ -14,5 +14,5 @@ type Commands struct {
 
 type Queries struct {
 	GetAccountByEmail query.GetAccountByEmailHandler
-	Login query.LoginHandler
+	Login             query.LoginHandler
 }

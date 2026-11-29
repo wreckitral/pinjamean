@@ -10,7 +10,7 @@ func ApplyCommandDecorators[H any](
 	logger *slog.Logger,
 ) CommandHandler[H] {
 	return commandLoggingDecorator[H]{
-		base: handler,
+		base:   handler,
 		logger: logger,
 	}
 }

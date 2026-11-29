@@ -18,5 +18,7 @@ type Commands struct {
 }
 
 type Queries struct {
-	GetLoanByID query.GetLoanByIDHandler
+	GetLoanByID     query.GetLoanByIDHandler
+	GetPendingLoans query.GetPendingLoansHandler
+	GetMyLoans      query.GetMyLoansHandler
 }

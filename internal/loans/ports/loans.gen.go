@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -45,6 +46,27 @@ func (e LoanType) Valid() bool {
 	}
 }
 
+// Defines values for GetMyLoansParamsStatus.
+const (
+	APPROVED GetMyLoansParamsStatus = "APPROVED"
+	PENDING  GetMyLoansParamsStatus = "PENDING"
+	REJECTED GetMyLoansParamsStatus = "REJECTED"
+)
+
+// Valid indicates whether the value is a known member of the GetMyLoansParamsStatus enum.
+func (e GetMyLoansParamsStatus) Valid() bool {
+	switch e {
+	case APPROVED:
+		return true
+	case PENDING:
+		return true
+	case REJECTED:
+		return true
+	default:
+		return false
+	}
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Message string `json:"message"`
@@ -67,6 +89,27 @@ type LoanResponse struct {
 // LoanType defines model for LoanType.
 type LoanType string
 
+// PaginatedLoansResponse defines model for PaginatedLoansResponse.
+type PaginatedLoansResponse struct {
+	Items      []LoanResponse     `json:"items"`
+	Pagination PaginationMetadata `json:"pagination"`
+}
+
+// PaginationMetadata defines model for PaginationMetadata.
+type PaginationMetadata struct {
+	// Limit Example: 10
+	Limit int `json:"limit"`
+
+	// Page Example: 1
+	Page int `json:"page"`
+
+	// Total Example: 42
+	Total int64 `json:"total"`
+
+	// TotalPages Example: 5
+	TotalPages int `json:"totalPages"`
+}
+
 // ReassignLoanRequest defines model for ReassignLoanRequest.
 type ReassignLoanRequest struct {
 	AssignedToUuid openapi_types.UUID `json:"assignedToUuid"`
@@ -85,6 +128,22 @@ type SubmitLoanRequest struct {
 	TermMonths   int                `json:"termMonths"`
 }
 
+// GetMyLoansParams defines parameters for GetMyLoans.
+type GetMyLoansParams struct {
+	Page   *int                    `form:"page,omitempty" json:"page,omitempty"`
+	Limit  *int                    `form:"limit,omitempty" json:"limit,omitempty"`
+	Status *GetMyLoansParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// GetMyLoansParamsStatus defines parameters for GetMyLoans.
+type GetMyLoansParamsStatus string
+
+// GetPendingLoansParams defines parameters for GetPendingLoans.
+type GetPendingLoansParams struct {
+	Page  *int `form:"page,omitempty" json:"page,omitempty"`
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // SubmitLoanJSONRequestBody defines body for SubmitLoan for application/json ContentType.
 type SubmitLoanJSONRequestBody = SubmitLoanRequest
 
@@ -99,6 +158,12 @@ type ServerInterface interface {
 	// SubmitLoan Submit a new loan application
 	// (POST /loans)
 	SubmitLoan(w http.ResponseWriter, r *http.Request)
+	// GetMyLoans Get loans submitted by the authenticated officer
+	// (GET /loans/my-loans)
+	GetMyLoans(w http.ResponseWriter, r *http.Request, params GetMyLoansParams)
+	// GetPendingLoans Get paginated pending loans queue
+	// (GET /loans/pending)
+	GetPendingLoans(w http.ResponseWriter, r *http.Request, params GetPendingLoansParams)
 	// GetLoanByUuid Get loan by loan's UUID
 	// (GET /loans/{uuid})
 	GetLoanByUuid(w http.ResponseWriter, r *http.Request, uuid openapi_types.UUID)
@@ -120,6 +185,18 @@ type Unimplemented struct{}
 // SubmitLoan Submit a new loan application
 // (POST /loans)
 func (_ Unimplemented) SubmitLoan(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyLoans Get loans submitted by the authenticated officer
+// (GET /loans/my-loans)
+func (_ Unimplemented) GetMyLoans(w http.ResponseWriter, r *http.Request, params GetMyLoansParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPendingLoans Get paginated pending loans queue
+// (GET /loans/pending)
+func (_ Unimplemented) GetPendingLoans(w http.ResponseWriter, r *http.Request, params GetPendingLoansParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -161,6 +238,111 @@ func (siw *ServerInterfaceWrapper) SubmitLoan(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SubmitLoan(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyLoans operation middleware
+func (siw *ServerInterfaceWrapper) GetMyLoans(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMyLoansParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyLoans(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPendingLoans operation middleware
+func (siw *ServerInterfaceWrapper) GetPendingLoans(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPendingLoansParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPendingLoans(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -391,6 +573,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/loans", wrapper.SubmitLoan)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/loans/pending", wrapper.GetPendingLoans)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/loans/my-loans", wrapper.GetMyLoans)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/loans/{uuid}", wrapper.GetLoanByUuid)
 	})
 	r.Group(func(r chi.Router) {
@@ -432,6 +620,122 @@ func (response SubmitLoan400JSONResponse) VisitSubmitLoanResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyLoansRequestObject struct {
+	Params GetMyLoansParams
+}
+
+type GetMyLoansResponseObject interface {
+	VisitGetMyLoansResponse(w http.ResponseWriter) error
+}
+
+type GetMyLoans200JSONResponse PaginatedLoansResponse
+
+func (response GetMyLoans200JSONResponse) VisitGetMyLoansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyLoans400JSONResponse ErrorResponse
+
+func (response GetMyLoans400JSONResponse) VisitGetMyLoansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyLoans401Response struct {
+}
+
+func (response GetMyLoans401Response) VisitGetMyLoansResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type GetMyLoans403JSONResponse ErrorResponse
+
+func (response GetMyLoans403JSONResponse) VisitGetMyLoansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPendingLoansRequestObject struct {
+	Params GetPendingLoansParams
+}
+
+type GetPendingLoansResponseObject interface {
+	VisitGetPendingLoansResponse(w http.ResponseWriter) error
+}
+
+type GetPendingLoans200JSONResponse PaginatedLoansResponse
+
+func (response GetPendingLoans200JSONResponse) VisitGetPendingLoansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPendingLoans400JSONResponse ErrorResponse
+
+func (response GetPendingLoans400JSONResponse) VisitGetPendingLoansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPendingLoans401Response struct {
+}
+
+func (response GetPendingLoans401Response) VisitGetPendingLoansResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type GetPendingLoans403JSONResponse ErrorResponse
+
+func (response GetPendingLoans403JSONResponse) VisitGetPendingLoansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -611,6 +915,12 @@ type StrictServerInterface interface {
 	// SubmitLoan Submit a new loan application
 	// (POST /loans)
 	SubmitLoan(ctx context.Context, request SubmitLoanRequestObject) (SubmitLoanResponseObject, error)
+	// GetMyLoans Get loans submitted by the authenticated officer
+	// (GET /loans/my-loans)
+	GetMyLoans(ctx context.Context, request GetMyLoansRequestObject) (GetMyLoansResponseObject, error)
+	// GetPendingLoans Get paginated pending loans queue
+	// (GET /loans/pending)
+	GetPendingLoans(ctx context.Context, request GetPendingLoansRequestObject) (GetPendingLoansResponseObject, error)
 	// GetLoanByUuid Get loan by loan's UUID
 	// (GET /loans/{uuid})
 	GetLoanByUuid(ctx context.Context, request GetLoanByUuidRequestObject) (GetLoanByUuidResponseObject, error)
@@ -688,6 +998,58 @@ func (sh *strictHandler) SubmitLoan(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SubmitLoanResponseObject); ok {
 		if err := validResponse.VisitSubmitLoanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyLoans operation middleware
+func (sh *strictHandler) GetMyLoans(w http.ResponseWriter, r *http.Request, params GetMyLoansParams) {
+	var request GetMyLoansRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMyLoans(ctx, request.(GetMyLoansRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyLoans")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyLoansResponseObject); ok {
+		if err := validResponse.VisitGetMyLoansResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPendingLoans operation middleware
+func (sh *strictHandler) GetPendingLoans(w http.ResponseWriter, r *http.Request, params GetPendingLoansParams) {
+	var request GetPendingLoansRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPendingLoans(ctx, request.(GetPendingLoansRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPendingLoans")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPendingLoansResponseObject); ok {
+		if err := validResponse.VisitGetPendingLoansResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

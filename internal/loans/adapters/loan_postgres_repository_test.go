@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -46,7 +48,6 @@ func TestPostgresLoanRepository(t *testing.T) {
 	testLoanRepositoryContract(t, repo)
 }
 
-
 func TestMigrations_ApplyUpDownUp(t *testing.T) {
 	dbURL := os.Getenv("TEST_DATABASE_URL")
 	if dbURL == "" {
@@ -56,6 +57,7 @@ func TestMigrations_ApplyUpDownUp(t *testing.T) {
 	_, currentFile, _, ok := runtime.Caller(0)
 	require.True(t, ok)
 	migrationsDir := filepath.Join(filepath.Dir(currentFile), "..", "..", "..", "migrations")
+	highestVersion := highestMigrationVersion(t, migrationsDir)
 
 	m, err := migrate.New("file://"+filepath.ToSlash(migrationsDir), dbURL)
 	require.NoError(t, err)
@@ -88,6 +90,35 @@ func TestMigrations_ApplyUpDownUp(t *testing.T) {
 	version, dirty, err = m.Version()
 	require.NoError(t, err)
 	require.False(t, dirty)
-	require.Equal(t, uint(6), version)
+	require.Equal(t, highestVersion, version)
 }
 
+// highestMigrationVersion returns the highest migration number found among
+// the *.up.sql files in dir.
+func highestMigrationVersion(t *testing.T, dir string) uint {
+	t.Helper()
+
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+
+	var highest uint
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasSuffix(name, ".up.sql") {
+			continue
+		}
+
+		prefix, _, found := strings.Cut(name, "_")
+		require.True(t, found, "unexpected migration file name %q", name)
+
+		n, err := strconv.ParseUint(prefix, 10, 64)
+		require.NoError(t, err, "unexpected migration file name %q", name)
+
+		if uint(n) > highest {
+			highest = uint(n)
+		}
+	}
+
+	require.NotZero(t, highest, "no migration files found in %q", dir)
+	return highest
+}

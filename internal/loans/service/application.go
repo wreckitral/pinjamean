@@ -27,7 +27,9 @@ func NewApplication(ctx context.Context) app.Application {
 			RejectLoan:   command.NewRejectLoanHandler(repo, logger),
 		},
 		Queries: app.Queries{
-			GetLoanByID: query.NewGetLoanByIDHandler(repo, logger),
+			GetLoanByID:     query.NewGetLoanByIDHandler(repo, logger),
+			GetPendingLoans: query.NewGetPendingLoansHandler(repo, logger),
+			GetMyLoans:      query.NewGetMyLoansHandler(repo, logger),
 		},
 	}
 }

@@ -23,13 +23,15 @@ import (
 
 func main() {
 	logs.Init()
+	logger := logs.New()
+	logger.Info().Msg("Starting loans service")
 
 	ctx := context.Background()
 
 	application := service.NewApplication(ctx)
 	jwtSecret := []byte(os.Getenv("JWT_SECRET"))
 	if len(jwtSecret) == 0 {
-		panic("JWT_SECRET must be set")
+		logger.Fatal().Msg("JWT_SECRET must be set")
 	}
 
 	serverType := strings.ToLower(os.Getenv("SERVER_TO_RUN"))

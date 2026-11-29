@@ -82,6 +82,77 @@ func (r *PostgresLoanRepository) GetLoanByID(ctx context.Context, loanUUID strin
 		return nil, err
 	}
 
+	return rowToDomainLoan(row)
+}
+
+func (r *PostgresLoanRepository) GetPendingLoans(ctx context.Context, limit, offset int) ([]*loan.Loan, int64, error) {
+	total, err := r.q.CountPendingLoans(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to count pending loans: %w", err)
+	}
+
+	rows, err := r.q.ListPendingLoans(ctx, sqlcgen.ListPendingLoansParams{
+		Limit:  int32(limit),
+		Offset: int32(offset),
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to list pending loans: %w", err)
+	}
+
+	loans := make([]*loan.Loan, 0, len(rows))
+	for _, row := range rows {
+		l, err := rowToDomainLoan(row)
+		if err != nil {
+			return nil, 0, err
+		}
+		loans = append(loans, l)
+	}
+
+	return loans, total, nil
+}
+
+func (r *PostgresLoanRepository) GetLoansByOfficer(ctx context.Context, officerUUID string, status *loan.LoanStatus, limit, offset int) ([]*loan.Loan, int64, error) {
+	officerUuid, err := uuid.Parse(officerUUID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("invalid officer UUID %q: %w", officerUUID, err)
+	}
+
+	var statusParam pgtype.Text
+	if status != nil && *status != "" {
+		statusParam = pgtype.Text{String: string(*status), Valid: true}
+	}
+
+	total, err := r.q.CountLoansByOfficer(ctx, sqlcgen.CountLoansByOfficerParams{
+		OfficerUuid: officerUuid,
+		Status:      statusParam,
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to count loans by officer: %w", err)
+	}
+
+	rows, err := r.q.ListLoansByOfficer(ctx, sqlcgen.ListLoansByOfficerParams{
+		OfficerUuid: officerUuid,
+		Limit:       int32(limit),
+		Offset:      int32(offset),
+		Status:      statusParam,
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to list loans by officer: %w", err)
+	}
+
+	loans := make([]*loan.Loan, 0, len(rows))
+	for _, row := range rows {
+		l, err := rowToDomainLoan(row)
+		if err != nil {
+			return nil, 0, err
+		}
+		loans = append(loans, l)
+	}
+
+	return loans, total, nil
+}
+
+func rowToDomainLoan(row sqlcgen.Loan) (*loan.Loan, error) {
 	return loan.UnmarshalLoanFromDatabase(
 		row.Uuid.String(),
 		row.BorrowerUuid.String(),

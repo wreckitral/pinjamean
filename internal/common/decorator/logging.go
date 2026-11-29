@@ -7,7 +7,7 @@ import (
 )
 
 type commandLoggingDecorator[C any] struct {
-	base CommandHandler[C]
+	base   CommandHandler[C]
 	logger *slog.Logger
 }
 
@@ -30,7 +30,7 @@ func (d commandLoggingDecorator[C]) Handle(ctx context.Context, cmd C) (err erro
 }
 
 type queryLoggingDecorator[C any, R any] struct {
-	base QueryHandler[C, R]
+	base   QueryHandler[C, R]
 	logger *slog.Logger
 }
 
@@ -51,7 +51,6 @@ func (d queryLoggingDecorator[C, R]) Handle(ctx context.Context, cmd C) (result 
 
 	return d.base.Handle(ctx, cmd)
 }
-
 
 func generateActionName(cmd interface{}) string {
 	return fmt.Sprintf("%T", cmd)

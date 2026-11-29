@@ -67,6 +67,92 @@ func (h HttpServer) SubmitLoan(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h HttpServer) GetPendingLoans(w http.ResponseWriter, r *http.Request, params GetPendingLoansParams) {
+	claims, err := auth.ClaimsFromContext(r.Context())
+	if err != nil {
+		httperr.Unauthorised("unauthenticated", err, w, r)
+		return
+	}
+
+	if claims.Role != string(account.RoleCreditAnalyst) {
+		httperr.Forbidden("not-a-credit-analyst", nil, w, r)
+		return
+	}
+
+	page := 1
+	if params.Page != nil {
+		page = *params.Page
+	}
+	limit := 10
+	if params.Limit != nil {
+		limit = *params.Limit
+	}
+
+	view, err := h.app.Queries.GetPendingLoans.Handle(r.Context(), query.GetPendingLoans{
+		Page:  page,
+		Limit: limit,
+	})
+	if err != nil {
+		httperr.RespondWithSlugError(err, w, r)
+		return
+	}
+
+	resp, err := paginatedViewToResponse(view)
+	if err != nil {
+		httperr.InternalError("response-mapping-failed", err, w, r)
+		return
+	}
+
+	render.Respond(w, r, resp)
+}
+
+func (h HttpServer) GetMyLoans(w http.ResponseWriter, r *http.Request, params GetMyLoansParams) {
+	claims, err := auth.ClaimsFromContext(r.Context())
+	if err != nil {
+		httperr.Unauthorised("unauthenticated", err, w, r)
+		return
+	}
+
+	if claims.Role != string(account.RoleOfficer) {
+		httperr.Forbidden("not-an-officer", nil, w, r)
+		return
+	}
+
+	page := 1
+	if params.Page != nil {
+		page = *params.Page
+	}
+	limit := 10
+	if params.Limit != nil {
+		limit = *params.Limit
+	}
+
+	var status *loan.LoanStatus
+	if params.Status != nil {
+		s := loan.LoanStatus(*params.Status)
+		status = &s
+	}
+
+	view, err := h.app.Queries.GetMyLoans.Handle(r.Context(), query.GetMyLoans{
+		OfficerUUID: claims.AccountUUID,
+		Status:      status,
+		Page:        page,
+		Limit:       limit,
+	})
+	if err != nil {
+		httperr.RespondWithSlugError(err, w, r)
+		return
+	}
+
+	resp, err := paginatedViewToResponse(view)
+	if err != nil {
+		httperr.InternalError("response-mapping-failed", err, w, r)
+		return
+	}
+
+	render.Respond(w, r, resp)
+}
+
 func (h HttpServer) GetLoanByUuid(w http.ResponseWriter, r *http.Request, uuid openapi_types.UUID) {
 	view, err := h.app.Queries.GetLoanByID.Handle(r.Context(), query.GetLoan{
 		LoanUUID: uuid.String(),
@@ -199,6 +285,27 @@ func appLoanToResponse(appLoan query.LoanView) (LoanResponse, error) {
 		LoanType:        apiType,
 		InterestRateApr: float32(appLoan.InterestRateAPR),
 		Status:          string(appLoan.Status),
+	}, nil
+}
+
+func paginatedViewToResponse(view query.PaginatedLoansView) (PaginatedLoansResponse, error) {
+	items := make([]LoanResponse, 0, len(view.Items))
+	for _, item := range view.Items {
+		r, err := appLoanToResponse(item)
+		if err != nil {
+			return PaginatedLoansResponse{}, err
+		}
+		items = append(items, r)
+	}
+
+	return PaginatedLoansResponse{
+		Items: items,
+		Pagination: PaginationMetadata{
+			Page:       view.Page,
+			Limit:      view.Limit,
+			Total:      view.Total,
+			TotalPages: view.TotalPages,
+		},
 	}, nil
 }
 

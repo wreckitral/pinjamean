@@ -11,7 +11,7 @@ import (
 )
 
 type Login struct {
-	Email string
+	Email    string
 	Password string
 }
 
@@ -20,24 +20,30 @@ type LoginView struct {
 }
 
 type loginHandler struct {
-	repo account.Repository
+	repo   account.Repository
 	secret []byte
 }
 
 type LoginHandler decorator.QueryHandler[Login, LoginView]
 
 func NewLoginHandler(repo account.Repository, secret []byte, logger *slog.Logger) LoginHandler {
-	if repo == nil { panic("nil repo") }
+	if repo == nil {
+		panic("nil repo")
+	}
 	return decorator.ApplyQueryDecorators[Login, LoginView](loginHandler{repo: repo, secret: secret}, logger)
 }
 
 func (h loginHandler) Handle(ctx context.Context, query Login) (LoginView, error) {
 	a, err := h.repo.GetAccountByEmail(ctx, query.Email)
-	if err != nil { return LoginView{}, err }
+	if err != nil {
+		return LoginView{}, err
+	}
 	if a == nil || !a.VerifyPassword(query.Password) {
 		return LoginView{}, commonerrors.NewIncorrectInputError("invalid email or password", "invalid-credentials")
 	}
 	token, err := auth.IssueJWT(a.UUID(), string(a.Role()), h.secret)
-	if err != nil { return LoginView{}, err }
+	if err != nil {
+		return LoginView{}, err
+	}
 	return LoginView{Token: token}, nil
 }

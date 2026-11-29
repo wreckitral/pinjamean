@@ -49,6 +49,10 @@ func (h getLoanByIDHandler) Handle(ctx context.Context, query GetLoan) (LoanView
 		return LoanView{}, err
 	}
 
+	return loanToView(l), nil
+}
+
+func loanToView(l *loan.Loan) LoanView {
 	return LoanView{
 		UUID:            l.UUID(),
 		BorrowerUUID:    l.BorrowerUUID(),
@@ -59,5 +63,5 @@ func (h getLoanByIDHandler) Handle(ctx context.Context, query GetLoan) (LoanView
 		LoanType:        l.Type(),
 		InterestRateAPR: l.InterestRateAPR(),
 		Status:          l.Status(),
-	}, nil
+	}
 }

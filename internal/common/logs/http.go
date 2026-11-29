@@ -38,7 +38,7 @@ func (l StructuredLogger) NewLogEntry(r *http.Request) middleware.LogEntry {
 
 type StructuredLoggerEntry struct {
 	Logger *slog.Logger
-	ctx context.Context
+	ctx    context.Context
 }
 
 func (l *StructuredLoggerEntry) Write(status, bytes int, header http.Header, elapsed time.Duration, extra interface{}) {

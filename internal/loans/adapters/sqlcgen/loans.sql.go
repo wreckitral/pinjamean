@@ -13,6 +13,36 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countLoansByOfficer = `-- name: CountLoansByOfficer :one
+SELECT COUNT(*) FROM loans
+WHERE officer_uuid = $1
+  AND ($2::text IS NULL OR status = $2)
+`
+
+type CountLoansByOfficerParams struct {
+	OfficerUuid uuid.UUID
+	Status      pgtype.Text
+}
+
+func (q *Queries) CountLoansByOfficer(ctx context.Context, arg CountLoansByOfficerParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countLoansByOfficer, arg.OfficerUuid, arg.Status)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPendingLoans = `-- name: CountPendingLoans :one
+SELECT COUNT(*) FROM loans
+WHERE status = 'PENDING'
+`
+
+func (q *Queries) CountPendingLoans(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingLoans)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getLoanByID = `-- name: GetLoanByID :one
 SELECT uuid, borrower_uuid, amount_idr, term_months, loan_type, interest_rate_apr, status, created_at, updated_at, officer_uuid, assigned_to_uuid, analyst_uuid, rejection_reason FROM loans WHERE uuid = $1
 `
@@ -36,6 +66,106 @@ func (q *Queries) GetLoanByID(ctx context.Context, argUuid uuid.UUID) (Loan, err
 		&i.RejectionReason,
 	)
 	return i, err
+}
+
+const listLoansByOfficer = `-- name: ListLoansByOfficer :many
+SELECT uuid, borrower_uuid, amount_idr, term_months, loan_type, interest_rate_apr, status, created_at, updated_at, officer_uuid, assigned_to_uuid, analyst_uuid, rejection_reason FROM loans
+WHERE officer_uuid = $1
+  AND ($4::text IS NULL OR status = $4)
+ORDER BY created_at DESC, uuid ASC
+LIMIT $2 OFFSET $3
+`
+
+type ListLoansByOfficerParams struct {
+	OfficerUuid uuid.UUID
+	Limit       int32
+	Offset      int32
+	Status      pgtype.Text
+}
+
+func (q *Queries) ListLoansByOfficer(ctx context.Context, arg ListLoansByOfficerParams) ([]Loan, error) {
+	rows, err := q.db.Query(ctx, listLoansByOfficer,
+		arg.OfficerUuid,
+		arg.Limit,
+		arg.Offset,
+		arg.Status,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Loan
+	for rows.Next() {
+		var i Loan
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.BorrowerUuid,
+			&i.AmountIdr,
+			&i.TermMonths,
+			&i.LoanType,
+			&i.InterestRateApr,
+			&i.Status,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.OfficerUuid,
+			&i.AssignedToUuid,
+			&i.AnalystUuid,
+			&i.RejectionReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingLoans = `-- name: ListPendingLoans :many
+SELECT uuid, borrower_uuid, amount_idr, term_months, loan_type, interest_rate_apr, status, created_at, updated_at, officer_uuid, assigned_to_uuid, analyst_uuid, rejection_reason FROM loans
+WHERE status = 'PENDING'
+ORDER BY created_at ASC, uuid ASC
+LIMIT $1 OFFSET $2
+`
+
+type ListPendingLoansParams struct {
+	Limit  int32
+	Offset int32
+}
+
+func (q *Queries) ListPendingLoans(ctx context.Context, arg ListPendingLoansParams) ([]Loan, error) {
+	rows, err := q.db.Query(ctx, listPendingLoans, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Loan
+	for rows.Next() {
+		var i Loan
+		if err := rows.Scan(
+			&i.Uuid,
+			&i.BorrowerUuid,
+			&i.AmountIdr,
+			&i.TermMonths,
+			&i.LoanType,
+			&i.InterestRateApr,
+			&i.Status,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.OfficerUuid,
+			&i.AssignedToUuid,
+			&i.AnalystUuid,
+			&i.RejectionReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const saveLoan = `-- name: SaveLoan :exec

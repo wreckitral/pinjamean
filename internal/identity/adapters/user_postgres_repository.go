@@ -2,9 +2,9 @@ package adapters
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
-	"errors"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -43,7 +43,9 @@ func (r *PostgresUserRepository) SaveAccount(ctx context.Context, a *account.Acc
 func (r *PostgresUserRepository) GetAccountByEmail(ctx context.Context, email string) (*account.Account, error) {
 	row, err := r.q.GetAccountByEmail(ctx, email)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) { return nil, nil }
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	return account.NewAccount(row.Uuid.String(), row.Email, row.Passwordhashed, account.Role(row.Role))

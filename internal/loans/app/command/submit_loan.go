@@ -11,11 +11,11 @@ import (
 type SubmitLoan struct {
 	LoanUUID string
 
-	BorrowerUUID string
-	OfficerUUID  string
+	BorrowerUUID  string
+	OfficerUUID   string
 	LoanAmountIDR int64
-	TermMonths int
-	LoanType loan.LoanType
+	TermMonths    int
+	LoanType      loan.LoanType
 }
 
 type submitLoanHandler struct {

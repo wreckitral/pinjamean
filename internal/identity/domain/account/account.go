@@ -8,18 +8,18 @@ import (
 type Role string
 
 const (
-	RoleOfficer Role = "officer"
+	RoleOfficer       Role = "officer"
 	RoleCreditAnalyst Role = "credit_analyst"
-	RoleSupervisor Role = "supervisor"
+	RoleSupervisor    Role = "supervisor"
 )
 
 type Account struct {
-	uuid string
-	email string
+	uuid         string
+	email        string
 	passwordHash string
-	role Role
-	createdAt time.Time
-	updatedAt time.Time
+	role         Role
+	createdAt    time.Time
+	updatedAt    time.Time
 }
 
 func NewAccount(uuid, email, passwordHash string, role Role) (*Account, error) {
