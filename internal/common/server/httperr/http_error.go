@@ -25,6 +25,10 @@ func BadRequest(slug string, err error, w http.ResponseWriter, r *http.Request) 
 	httpRespondWithError(err, slug, w, r, userMessage(err, "Bad request"), http.StatusBadRequest)
 }
 
+func NotFound(slug string, err error, w http.ResponseWriter, r *http.Request) {
+	httpRespondWithError(err, slug, w, r, userMessage(err, "Not found"), http.StatusNotFound)
+}
+
 func RespondWithSlugError(err error, w http.ResponseWriter, r *http.Request) {
 	var slugError errors.SlugErrorer
 	if !stderrors.As(err, &slugError) {
@@ -37,6 +41,8 @@ func RespondWithSlugError(err error, w http.ResponseWriter, r *http.Request) {
 		Unauthorised(slugError.Slug(), err, w, r)
 	case errors.ErrorTypeIncorrectInput:
 		BadRequest(slugError.Slug(), err, w, r)
+	case errors.ErrorTypeNotFound:
+		NotFound(slugError.Slug(), err, w, r)
 	default:
 		InternalError(slugError.Slug(), err, w, r)
 	}

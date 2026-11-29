@@ -154,12 +154,31 @@ func (h HttpServer) GetMyLoans(w http.ResponseWriter, r *http.Request, params Ge
 }
 
 func (h HttpServer) GetLoanByUuid(w http.ResponseWriter, r *http.Request, uuid openapi_types.UUID) {
+	claims, err := auth.ClaimsFromContext(r.Context())
+	if err != nil {
+		httperr.Unauthorised("unauthenticated", err, w, r)
+		return
+	}
+
 	view, err := h.app.Queries.GetLoanByID.Handle(r.Context(), query.GetLoan{
 		LoanUUID: uuid.String(),
 	})
 
 	if err != nil {
 		httperr.RespondWithSlugError(err, w, r)
+		return
+	}
+
+	switch claims.Role {
+	case string(account.RoleCreditAnalyst), string(account.RoleSupervisor):
+		// may view any loan
+	case string(account.RoleOfficer):
+		if view.OfficerUUID != claims.AccountUUID {
+			httperr.NotFound("loan-not-found", nil, w, r)
+			return
+		}
+	default:
+		httperr.NotFound("loan-not-found", nil, w, r)
 		return
 	}
 

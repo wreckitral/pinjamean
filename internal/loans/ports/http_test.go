@@ -139,6 +139,92 @@ func TestGetPendingLoans_AuthAndRBAC(t *testing.T) {
 	})
 }
 
+func TestGetLoanByUuid_Authorization(t *testing.T) {
+	t.Parallel()
+
+	repo := adapters.NewMemoryLoanRepository()
+	router := setupTestServer(repo)
+
+	officerA := uuid.NewString()
+	officerB := uuid.NewString()
+	now := time.Now()
+	ctx := context.Background()
+
+	l, err := loan.UnmarshalLoanFromDatabase(
+		uuid.NewString(),
+		uuid.NewString(),
+		officerA,
+		officerA,
+		"",
+		30_000_000,
+		12,
+		loan.TypeKTA,
+		18.0,
+		loan.LoanStatusPending,
+		"",
+		now,
+		now,
+	)
+	require.NoError(t, err)
+	require.NoError(t, repo.SaveLoan(ctx, l))
+
+	t.Run("UnauthorizedWhenNoToken", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/loans/"+l.UUID(), nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusUnauthorized, rec.Code)
+	})
+
+	t.Run("NotFoundWhenOfficerRequestsAnotherOfficersLoan", func(t *testing.T) {
+		token := issueToken(t, officerB, "officer")
+		req := httptest.NewRequest(http.MethodGet, "/loans/"+l.UUID(), nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusNotFound, rec.Code)
+	})
+
+	t.Run("SuccessWhenOfficerRequestsOwnLoan", func(t *testing.T) {
+		token := issueToken(t, officerA, "officer")
+		req := httptest.NewRequest(http.MethodGet, "/loans/"+l.UUID(), nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code)
+
+		var resp ports.LoanResponse
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
+		require.Equal(t, l.UUID(), resp.Uuid.String())
+	})
+
+	t.Run("SuccessWhenCreditAnalystRequestsAnyLoan", func(t *testing.T) {
+		token := issueToken(t, uuid.NewString(), "credit_analyst")
+		req := httptest.NewRequest(http.MethodGet, "/loans/"+l.UUID(), nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code)
+	})
+
+	t.Run("SuccessWhenSupervisorRequestsAnyLoan", func(t *testing.T) {
+		token := issueToken(t, uuid.NewString(), "supervisor")
+		req := httptest.NewRequest(http.MethodGet, "/loans/"+l.UUID(), nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code)
+	})
+
+	t.Run("NotFoundWhenLoanDoesNotExist", func(t *testing.T) {
+		token := issueToken(t, uuid.NewString(), "supervisor")
+		req := httptest.NewRequest(http.MethodGet, "/loans/"+uuid.NewString(), nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusNotFound, rec.Code)
+	})
+}
+
 func TestGetMyLoans_AuthAndFiltering(t *testing.T) {
 	t.Parallel()
 
