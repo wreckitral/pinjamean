@@ -97,7 +97,8 @@ func TestPostgresAuditRecorder_Record(t *testing.T) {
 			require.NoError(t, rows.Err())
 
 			require.WithinDuration(t, before, occurredAt, time.Second)
-			require.Equal(t, time.UTC, occurredAt.Location())
+			_, offset := occurredAt.Zone()
+			require.Zero(t, offset, "occurred_at must round-trip as UTC (zero offset)")
 			require.Equal(t, tc.event.ActorAccountUUID, actorAccountUUID.String())
 			require.Equal(t, tc.event.ActorRole, actorRole)
 			require.Equal(t, tc.event.Action, action)
