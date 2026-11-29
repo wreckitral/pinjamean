@@ -53,6 +53,26 @@ func TestApproveLoan_AlreadyDecidedLeavesLoanUnchanged(t *testing.T) {
 	require.Equal(t, firstAnalyst, got.AnalystUUID(), "a failed approval must not overwrite the first decision")
 }
 
+func TestApproveLoan_MakerCannotApproveOwnLoan(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repo := adapters.NewMemoryLoanRepository()
+	h := command.NewApproveLoanHandler(repo, discardLogger)
+
+	l := seedPendingLoan(t, repo)
+
+	err := h.Handle(ctx, command.ApproveLoan{
+		LoanUUID:     l.UUID(),
+		ApproverUUID: l.OfficerUUID(),
+	})
+	require.ErrorIs(t, err, loan.ErrMakerCannotBeChecker)
+
+	got, err := repo.GetLoanByID(ctx, l.UUID())
+	require.NoError(t, err)
+	require.Equal(t, loan.LoanStatusPending, got.Status())
+}
+
 func TestApproveLoan_UnknownLoan(t *testing.T) {
 	t.Parallel()
 

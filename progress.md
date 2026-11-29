@@ -1,3 +1,4 @@
 # Progress
 
 1. Authorize GetLoanByUuid: role check added in ports/http.go (officers scoped to own loan via claims.AccountUUID == view.OfficerUUID, credit_analyst/supervisor unrestricted, unknown roles denied); added errors.ErrorTypeNotFound + httperr.NotFound so denied/missing loans both return 404 via loan.ErrLoanNotFound. In-memory repo only, no DB touched.
+2. Maker-checker: Loan.Approve/Reject now reject analystUUID == officerUUID with new loan.ErrMakerCannotBeChecker (domain); added errors.ErrorTypeForbidden + httperr.RespondWithSlugError case so it surfaces as 403 automatically (no ports/http.go change needed since claims.AccountUUID already flows into the command). Unit tests added at domain (loan_test.go), app (approve_loan_test.go/reject_loan_test.go), and ports (http_test.go). In-memory repo only, no DB touched.

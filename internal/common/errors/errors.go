@@ -7,6 +7,7 @@ type ErrorType struct {
 var (
 	ErrorTypeUnknown        = ErrorType{"unknown"}
 	ErrorTypeAuthorization  = ErrorType{"authorization"}
+	ErrorTypeForbidden      = ErrorType{"forbidden"}
 	ErrorTypeIncorrectInput = ErrorType{"incorrect-input"}
 	ErrorTypeNotFound       = ErrorType{"not-found"}
 )
@@ -52,6 +53,14 @@ func NewAuthorizationError(error string, slug string) SlugError {
 		error:     error,
 		slug:      slug,
 		errorType: ErrorTypeAuthorization,
+	}
+}
+
+func NewForbiddenError(error string, slug string) SlugError {
+	return SlugError{
+		error:     error,
+		slug:      slug,
+		errorType: ErrorTypeForbidden,
 	}
 }
 

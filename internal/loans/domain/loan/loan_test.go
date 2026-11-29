@@ -6,6 +6,95 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func newTestLoan(t *testing.T, officerUUID string) *Loan {
+	t.Helper()
+
+	l, err := NewLoan("app-1", "borrower-1", officerUUID, officerUUID, 10_000_000, 12, TypeKTA)
+	require.NoError(t, err)
+
+	return l
+}
+
+func TestLoan_Approve_MakerChecker(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name        string
+		analystUUID string
+		wantErr     error
+		wantStatus  LoanStatus
+	}{
+		{
+			name:        "submitter cannot approve own loan",
+			analystUUID: "officer-1",
+			wantErr:     ErrMakerCannotBeChecker,
+			wantStatus:  LoanStatusPending,
+		},
+		{
+			name:        "different analyst can approve",
+			analystUUID: "analyst-1",
+			wantStatus:  LoanStatusApproved,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			l := newTestLoan(t, "officer-1")
+
+			err := l.Approve(tc.analystUUID)
+
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, tc.wantStatus, l.Status())
+		})
+	}
+}
+
+func TestLoan_Reject_MakerChecker(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name        string
+		analystUUID string
+		wantErr     error
+		wantStatus  LoanStatus
+	}{
+		{
+			name:        "submitter cannot reject own loan",
+			analystUUID: "officer-1",
+			wantErr:     ErrMakerCannotBeChecker,
+			wantStatus:  LoanStatusPending,
+		},
+		{
+			name:        "different analyst can reject",
+			analystUUID: "analyst-1",
+			wantStatus:  LoanStatusRejected,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			l := newTestLoan(t, "officer-1")
+
+			err := l.Reject(tc.analystUUID, "insufficient income")
+
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, tc.wantStatus, l.Status())
+		})
+	}
+}
+
 func TestNewLoan(t *testing.T) {
 	t.Parallel()
 

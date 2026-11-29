@@ -81,6 +81,27 @@ func TestRejectLoan_MissingReasonLeavesLoanPending(t *testing.T) {
 	require.Equal(t, loan.LoanStatusPending, got.Status())
 }
 
+func TestRejectLoan_MakerCannotRejectOwnLoan(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	repo := adapters.NewMemoryLoanRepository()
+	h := command.NewRejectLoanHandler(repo, discardLogger)
+
+	l := seedPendingLoan(t, repo)
+
+	err := h.Handle(ctx, command.RejectLoan{
+		LoanUUID:    l.UUID(),
+		AnalystUUID: l.OfficerUUID(),
+		Reason:      "changed my mind",
+	})
+	require.ErrorIs(t, err, loan.ErrMakerCannotBeChecker)
+
+	got, err := repo.GetLoanByID(ctx, l.UUID())
+	require.NoError(t, err)
+	require.Equal(t, loan.LoanStatusPending, got.Status())
+}
+
 func TestRejectLoan_UnknownLoan(t *testing.T) {
 	t.Parallel()
 

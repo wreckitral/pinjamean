@@ -1,6 +1,7 @@
 package ports_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -222,6 +223,108 @@ func TestGetLoanByUuid_Authorization(t *testing.T) {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 		require.Equal(t, http.StatusNotFound, rec.Code)
+	})
+}
+
+func TestApproveLoan_MakerChecker(t *testing.T) {
+	t.Parallel()
+
+	repo := adapters.NewMemoryLoanRepository()
+	router := setupTestServer(repo)
+
+	officer := uuid.NewString()
+	now := time.Now()
+	ctx := context.Background()
+
+	l, err := loan.UnmarshalLoanFromDatabase(
+		uuid.NewString(),
+		uuid.NewString(),
+		officer,
+		officer,
+		"",
+		30_000_000,
+		12,
+		loan.TypeKTA,
+		18.0,
+		loan.LoanStatusPending,
+		"",
+		now,
+		now,
+	)
+	require.NoError(t, err)
+	require.NoError(t, repo.SaveLoan(ctx, l))
+
+	t.Run("ForbiddenWhenSubmitterApprovesOwnLoan", func(t *testing.T) {
+		token := issueToken(t, officer, "credit_analyst")
+		req := httptest.NewRequest(http.MethodPost, "/loans/"+l.UUID()+"/approval", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusForbidden, rec.Code)
+	})
+
+	t.Run("SuccessWhenDifferentAnalystApproves", func(t *testing.T) {
+		token := issueToken(t, uuid.NewString(), "credit_analyst")
+		req := httptest.NewRequest(http.MethodPost, "/loans/"+l.UUID()+"/approval", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusNoContent, rec.Code)
+	})
+}
+
+func TestRejectLoan_MakerChecker(t *testing.T) {
+	t.Parallel()
+
+	repo := adapters.NewMemoryLoanRepository()
+	router := setupTestServer(repo)
+
+	officer := uuid.NewString()
+	now := time.Now()
+	ctx := context.Background()
+
+	l, err := loan.UnmarshalLoanFromDatabase(
+		uuid.NewString(),
+		uuid.NewString(),
+		officer,
+		officer,
+		"",
+		30_000_000,
+		12,
+		loan.TypeKTA,
+		18.0,
+		loan.LoanStatusPending,
+		"",
+		now,
+		now,
+	)
+	require.NoError(t, err)
+	require.NoError(t, repo.SaveLoan(ctx, l))
+
+	body := func() *bytes.Reader {
+		b, err := json.Marshal(ports.RejectLoanRequest{Reason: "insufficient income"})
+		require.NoError(t, err)
+		return bytes.NewReader(b)
+	}
+
+	t.Run("ForbiddenWhenSubmitterRejectsOwnLoan", func(t *testing.T) {
+		token := issueToken(t, officer, "credit_analyst")
+		req := httptest.NewRequest(http.MethodPost, "/loans/"+l.UUID()+"/rejection", body())
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusForbidden, rec.Code)
+	})
+
+	t.Run("SuccessWhenDifferentAnalystRejects", func(t *testing.T) {
+		token := issueToken(t, uuid.NewString(), "credit_analyst")
+		req := httptest.NewRequest(http.MethodPost, "/loans/"+l.UUID()+"/rejection", body())
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusNoContent, rec.Code)
 	})
 }
 

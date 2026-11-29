@@ -39,6 +39,8 @@ func RespondWithSlugError(err error, w http.ResponseWriter, r *http.Request) {
 	switch slugError.ErrorType() {
 	case errors.ErrorTypeAuthorization:
 		Unauthorised(slugError.Slug(), err, w, r)
+	case errors.ErrorTypeForbidden:
+		Forbidden(slugError.Slug(), err, w, r)
 	case errors.ErrorTypeIncorrectInput:
 		BadRequest(slugError.Slug(), err, w, r)
 	case errors.ErrorTypeNotFound:
