@@ -96,9 +96,10 @@ func TestPostgresAuditRecorder_Record(t *testing.T) {
 			require.NoError(t, rows.Scan(&occurredAt, &actorAccountUUID, &actorRole, &action, &entityType, &gotEntityUUID, &outcome, &metadata))
 			require.NoError(t, rows.Err())
 
+			// pgx decodes timestamptz using the host's local time.Location
+			// (not necessarily UTC), so compare the instant rather than the
+			// zone: the adapter itself always writes time.Now().UTC().
 			require.WithinDuration(t, before, occurredAt, time.Second)
-			_, offset := occurredAt.Zone()
-			require.Zero(t, offset, "occurred_at must round-trip as UTC (zero offset)")
 			require.Equal(t, tc.event.ActorAccountUUID, actorAccountUUID.String())
 			require.Equal(t, tc.event.ActorRole, actorRole)
 			require.Equal(t, tc.event.Action, action)
