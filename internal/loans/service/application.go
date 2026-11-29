@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/wreckitral/pinjamean/internal/common/audit"
 	"github.com/wreckitral/pinjamean/internal/loans/adapters"
 	"github.com/wreckitral/pinjamean/internal/loans/app"
 	"github.com/wreckitral/pinjamean/internal/loans/app/command"
@@ -19,7 +18,7 @@ func NewApplication(ctx context.Context) app.Application {
 	repo := adapters.NewPostgresLoanRepository(db)
 
 	logger := slog.Default()
-	recorder := audit.NewMemoryRecorder()
+	recorder := adapters.NewPostgresAuditRecorder(db)
 
 	return app.Application{
 		Commands: app.Commands{

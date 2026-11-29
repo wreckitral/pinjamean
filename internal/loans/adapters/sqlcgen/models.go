@@ -11,6 +11,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AuditEvent struct {
+	ID               int64
+	OccurredAt       time.Time
+	ActorAccountUuid uuid.UUID
+	ActorRole        string
+	Action           string
+	EntityType       string
+	EntityUuid       uuid.UUID
+	Outcome          string
+	Metadata         []byte
+}
+
 type Loan struct {
 	Uuid            uuid.UUID
 	BorrowerUuid    uuid.UUID

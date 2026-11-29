@@ -17,3 +17,5 @@ sql:
             go_type: "time.Time"
           - column: "loans.updated_at"
             go_type: "time.Time"
+          - column: "audit_events.occurred_at"
+            go_type: "time.Time"
