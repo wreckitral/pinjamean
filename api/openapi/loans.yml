@@ -3,6 +3,9 @@ info:
   title: Pinjamean Loans API
   version: "1.0"
 
+security:
+  - bearerAuth: []
+
 paths:
   /loans:
     post:
@@ -19,6 +22,14 @@ paths:
           description: Loan submitted successfully
         '400':
           description: Invalid request (missing/invalid fields)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - caller is not an officer
           content:
             application/json:
               schema:
@@ -134,8 +145,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoanResponse'
+        '401':
+          description: Unauthorized
         '404':
-          description: Loan not found
+          description: >
+            Loan not found, or the caller is not allowed to see it
+            (an officer requesting another officer's loan gets the same
+            response as a loan that does not exist).
           content:
             application/json:
               schema:
@@ -166,6 +182,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - caller is not a supervisor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Loan not found
           content:
@@ -189,6 +213,16 @@ paths:
           description: Loan approved successfully
         '400':
           description: Loan is not pending
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: >
+            Forbidden - caller is not a credit analyst, or is the same
+            account that submitted the loan (maker-checker).
           content:
             application/json:
               schema:
@@ -226,6 +260,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: >
+            Forbidden - caller is not a credit analyst, or is the same
+            account that submitted the loan (maker-checker).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: Loan not found
           content:
@@ -234,6 +278,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     LoanType:
       type: string

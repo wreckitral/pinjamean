@@ -624,6 +624,28 @@ func (response SubmitLoan400JSONResponse) VisitSubmitLoanResponse(w http.Respons
 	return err
 }
 
+type SubmitLoan401Response struct {
+}
+
+func (response SubmitLoan401Response) VisitSubmitLoanResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type SubmitLoan403JSONResponse ErrorResponse
+
+func (response SubmitLoan403JSONResponse) VisitSubmitLoanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyLoansRequestObject struct {
 	Params GetMyLoansParams
 }
@@ -762,6 +784,14 @@ func (response GetLoanByUuid200JSONResponse) VisitGetLoanByUuidResponse(w http.R
 	return err
 }
 
+type GetLoanByUuid401Response struct {
+}
+
+func (response GetLoanByUuid401Response) VisitGetLoanByUuidResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
 type GetLoanByUuid404JSONResponse ErrorResponse
 
 func (response GetLoanByUuid404JSONResponse) VisitGetLoanByUuidResponse(w http.ResponseWriter) error {
@@ -802,6 +832,28 @@ func (response ApproveLoan400JSONResponse) VisitApproveLoanResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveLoan401Response struct {
+}
+
+func (response ApproveLoan401Response) VisitApproveLoanResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ApproveLoan403JSONResponse ErrorResponse
+
+func (response ApproveLoan403JSONResponse) VisitApproveLoanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -851,6 +903,28 @@ func (response ReassignLoan400JSONResponse) VisitReassignLoanResponse(w http.Res
 	return err
 }
 
+type ReassignLoan401Response struct {
+}
+
+func (response ReassignLoan401Response) VisitReassignLoanResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type ReassignLoan403JSONResponse ErrorResponse
+
+func (response ReassignLoan403JSONResponse) VisitReassignLoanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReassignLoan404JSONResponse ErrorResponse
 
 func (response ReassignLoan404JSONResponse) VisitReassignLoanResponse(w http.ResponseWriter) error {
@@ -892,6 +966,28 @@ func (response RejectLoan400JSONResponse) VisitRejectLoanResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectLoan401Response struct {
+}
+
+func (response RejectLoan401Response) VisitRejectLoanResponse(w http.ResponseWriter) error {
+	w.WriteHeader(401)
+	return nil
+}
+
+type RejectLoan403JSONResponse ErrorResponse
+
+func (response RejectLoan403JSONResponse) VisitRejectLoanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
