@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/wreckitral/pinjamean/internal/common/decorator"
+	commonerrors "github.com/wreckitral/pinjamean/internal/common/errors"
 	"github.com/wreckitral/pinjamean/internal/identity/domain/account"
 )
 
@@ -37,6 +38,9 @@ func (h getAccountByEmailHandler) Handle(ctx context.Context, query GetAccountBy
 	a, err := h.repo.GetAccountByEmail(ctx, query.Email)
 	if err != nil {
 		return AccountView{}, err
+	}
+	if a == nil {
+		return AccountView{}, commonerrors.NewNotFoundError("account not found", "account-not-found")
 	}
 	return AccountView{UUID: a.UUID(), Email: a.Email(), Role: a.Role()}, nil
 }
