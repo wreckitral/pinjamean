@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -24,8 +25,7 @@ func RunHTTPServerOnAddr(addr string, createHandler func(router chi.Router) http
 	rootRouter := chi.NewRouter()
 	rootRouter.Mount("/api", createHandler(apiRouter))
 
-	logger := logs.New()
-	logger.Info().Str("addr", addr).Msg("Starting HTTP server")
+	slog.Info("Starting HTTP server", "addr", addr)
 
 	server := &http.Server{
 		Addr:              addr,
@@ -34,14 +34,14 @@ func RunHTTPServerOnAddr(addr string, createHandler func(router chi.Router) http
 	}
 
 	if err := server.ListenAndServe(); err != nil {
-		logger.Error().Err(err).Msg("Unable to start HTTP server")
+		slog.Error("Unable to start HTTP server", "error", err)
 		panic(err)
 	}
 }
 
 func setMiddlewares(router *chi.Mux) {
 	router.Use(middleware.RequestID)
-	router.Use(logs.NewZerologMiddleware(logs.New()))
+	router.Use(logs.NewStructuredLogger(slog.Default()))
 	router.Use(middleware.Recoverer)
 
 	addCorsMiddleware(router)

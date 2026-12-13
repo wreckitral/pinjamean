@@ -8,7 +8,7 @@
 - [x] 5. Postgres audit adapter + migration 000008 (append-only audit_events). Human runs make test-integration before merge.
 - [x] 6. Document auth in api/openapi/loans.yml: bearerAuth on all routes, plus 401/403/404 responses.
 - [x] 7. Identity module tests: app (command/query) and ports layers.
-- [ ] 8. Keep a single logging library in common/logs (the one the app layer uses).
+- [x] 8. Keep a single logging library in common/logs (the one the app layer uses).
 
 ## Done means
 All boxes ticked and ./check.sh exits 0. DB-touching items also need a human-run make test-integration.
